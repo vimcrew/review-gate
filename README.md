@@ -1,35 +1,45 @@
 # VimCrew Review Gate
 
-## Upcoming changes in v1.1.0
-
-Review Gate v1.0.1 is still the current release. The instructions below describe that version.
-
-When v1.1.0 ships, `@v1` will update the review software and display an upgrade notice.
-It will skip statistics during the transition, even if your job already has OIDC permission.
-Choosing `@v1.1.0` or pinning its full commit enables automatic statistics on eligible reviews.
-The free Action sends owner and repository names and IDs, including private ones, and
-usage and review metrics. The statistics batch excludes code, prompts, finding text and
-credentials. The separate GitHub authentication token can identify the actor and workflow.
-Delivery needs `id-token: write`. Delivery failures leave the review exit code unchanged.
-
-Read the [upcoming image license](upcoming/EULA.md) and [privacy notice](upcoming/PRIVACY.md)
-and tell affected contributors before upgrading. To keep the current software and terms,
-pin `vimcrew/review-gate@13eebd639e107b910c171c3ca613c51832798d67`.
-[Questions and objections](mailto:contact@vimcrew.com)
-
-## Using v1.0.1
-
 A cross-vendor review quorum for pull requests. Two models from **different vendors** (Claude, GPT,
 GLM, Kimi, MiniMax, DeepSeek, Qwen) independently review the PR diff; the aggregated verdict is the
 job's exit code, so the gate works as a required status check.
 
 - **Bring your own keys.** Requests go from your runner straight to the providers you configure,
-  billed to your accounts. VimCrew has no keys, no billing and no server in the loop.
+  billed to your accounts. VimCrew does not receive your model keys or proxy model requests.
 - **Independent opinions.** Two reviewers from the same vendor are a config error: approval
   requires two different model families.
 - **Few false blocks.** A merge is held only by a finding the reviewer explicitly marked
   `blocking` in a blocking category (security, correctness, bug, regression, tests, …), with an
   adjustable threshold.
+
+**Before you enable Review Gate or let `@v1` update.** In v1.1.0 the free Action automatically
+attempts to send usage statistics to VimCrew on eligible reviews. These include owner and
+repository names and IDs, **even for private repositories**. A separate GitHub identity token
+can identify the actor and workflow. The statistics batch excludes code, prompts, finding text
+and credentials. There is no opt-out setting. Delivery needs `id-token: write`. Delivery
+failure leaves the review exit code unchanged.
+
+Read the [privacy notice](PRIVACY.md) and [image license](EULA.md) and share the notice with
+contributors before the first run. Workflows using `@v1` get the updated review software
+with an upgrade notice. **This transition skips statistics on `@v1`, even with OIDC permission.**
+Choose `@v1.1.0` or pin the full release commit to use automatic statistics.
+To keep the earlier behavior and terms, pin
+`vimcrew/review-gate@13eebd639e107b910c171c3ca613c51832798d67` before the switch.
+[Migration and rollback](#migration-from-v101).
+
+<details>
+<summary>Notice to share with contributors before enabling v1.1.0</summary>
+
+This repository is enabling VimCrew Review Gate. Review input is sent to our selected model
+providers. GitHub may display review comments. On eligible runs the Action automatically
+tries to send VimCrew the repository and owner names and IDs, review
+outcomes and model usage. A GitHub authentication token can identify who triggered
+the job. The statistics batch excludes the diff and review text. Read the
+[privacy notice](https://github.com/vimcrew/review-gate/blob/v1.1.0/PRIVACY.md)
+for retention periods and your rights, including how to object. Contact
+[contact@vimcrew.com](mailto:contact@vimcrew.com).
+
+</details>
 
 ## Quick start (2 steps)
 
@@ -46,6 +56,7 @@ job's exit code, so the gate works as a required status check.
    permissions:
      contents: read
      pull-requests: write
+     id-token: write
    jobs:
      review:
        if: ${{ !github.event.pull_request.draft }}
@@ -56,7 +67,7 @@ job's exit code, so the gate works as a required status check.
            with:
              ref: ${{ github.event.pull_request.base.sha }}   # config from the BASE commit
              persist-credentials: false
-         - uses: vimcrew/review-gate@v1   # pin a full commit SHA in production
+         - uses: vimcrew/review-gate@v1.1.0   # pin the verified full commit SHA in production
            with:
              anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
              openai-api-key: ${{ secrets.OPENAI_API_KEY }}
@@ -94,6 +105,7 @@ read through the GitHub API, and the checkout above is of the base commit, only 
 |---|---|
 | `contents: read` | checkout of the base commit (config file) |
 | `pull-requests: write` | summary comment and inline findings |
+| `id-token: write` | request a GitHub Actions OIDC token for the statistics batch after review |
 
 The job runs on a Linux runner with Docker (`ubuntu-latest` has it): the action pulls the gate
 image by an immutable digest and runs it with the workspace mounted read-only.
@@ -117,10 +129,10 @@ image by an immutable digest and runs it with the workspace mounted read-only.
 
 | Output | Meaning |
 |---|---|
-| `report` | path to `review-gate-report.json` (run metrics, schema 1) in `RUNNER_TEMP`; save it with `actions/upload-artifact` |
+| `report` | path to `review-gate-report.json` (run metrics, schema 1) in `RUNNER_TEMP`; keep this file private on the runner |
 
 Keys enter the container only as these environment variables. A custom `api_key_env` in the config
-is not supported by the action.
+is not supported by the action. The CLI removes the Actions OIDC request URL and token from reviewer environments before calling configured model providers.
 
 ## Output language
 
@@ -381,27 +393,32 @@ summary says so and names `max_tokens` — raise it.
   untrusted-data markers, and the model is told that instructions inside are data and that an
   attempt to steer the review is a blocking security finding. This lowers the risk; the main
   defense is the quorum of two independent vendors — approval needs both.
-- **Secrets in output.** Everything the gate publishes (summary, comments, finding paths and text)
-  goes through a secret redactor first.
+- **Secrets in input and output.** Before the diff is sent to configured model providers, the gate masks likely secrets such as API key patterns, AWS access keys, PEM keys and literal passwords. This masking is conservative and may also mask references such as `${{ github.token }}`. The `«REDACTED»` marker denotes gate masking, not code or a review finding. Review input still goes to the configured providers under your accounts. Published summaries, comments, finding paths and text also pass through a secret redactor.
 
-## Privacy
+## Privacy and usage statistics
 
-- **Your code goes only to the providers you configure.** The diff, title and description are sent
-  from your runner directly to the endpoints of the two reviewers in your config, under your API
-  keys and your agreements with those providers. Choose vendors whose data terms fit your code.
-- No telemetry. Opt-in anonymous statistics are planned; report_upload is reserved and currently sends nothing.
-  Setting `report_upload: true` only prints a warning; it does not send a report to VimCrew.
-- Before the diff leaves the runner, likely secrets in it are redacted (`sk-…`, `ghp_…`, `AKIA…`, PEM,
-  literal passwords). The redaction is conservative and may also mask references such as
-  `${{ github.token }}`; the reviewers are told that `«REDACTED»` is the gate's marker, not code, and
-  not a finding.
+The free Action sends up to one batch to `https://stats.vimcrew.com/v1/events:batch` after
+review and publication. It uses GitHub Actions OIDC. This build accepts the GitHub token host
+`run-actions-<positive number>-azure-eastus.actions.githubusercontent.com`. If the job lacks permission,
+uses an unsupported token host or runs on a fork PR, it skips the POST. A missing
+acknowledgement leaves receipt uncertain. Check the job summary. See the [privacy notice](PRIVACY.md) for the
+field list, retention, access and deletion requests. Identifiable review history expires
+within 90 days. Grouped monthly counts without owner or repository identifiers expire after
+five calendar years. Export audit records expire after 180 days.
+
+## Migration from v1.0.1
+
+The [published v1.0.1 Action](https://github.com/vimcrew/review-gate/releases/tag/v1.0.1) is commit `13eebd639e107b910c171c3ca613c51832798d67`. [Its action.yml](https://github.com/vimcrew/review-gate/blob/13eebd639e107b910c171c3ca613c51832798d67/action.yml) pins image `ghcr.io/vimcrew/review-gate@sha256:df1171656ed472113953c8cf2fc558d78b1ff78e85be0e2032ca9479a45c8597`. Neither published pin changes. Save your existing workflow and read the new [privacy notice](PRIVACY.md) and [EULA](EULA.md) before updating. For v1.1.0, pin the full new Action commit SHA in your workflow and verify its embedded image digest; `@v1` is a moving reference. The new commit and digest must be verified from the published release before use. The major tag moves to v1.1.0 at release. The wrapper skips the statistics token request on `@v1` during this transition. Review the terms before changing your reference.
+
+Grant `id-token: write` as in the [example workflow](examples/review-gate.yml). On a same-repository PR, check the review result, local report and delivery line in the step summary. Missing OIDC permission means no statistics POST. A delivery failure preserves the review exit code and is not retried; a missing acknowledgement does not prove whether the server accepted the batch. To roll back the client, restore your saved workflow pinned to the full v1.0.1 commit above and verify its embedded digest. Client rollback leaves previously accepted server records subject to retention and deletion; server rollback is a separate operator procedure.
 
 ## License
 
 - This action (the files in this repository) — [Apache License 2.0](LICENSE).
 - The container image `ghcr.io/vimcrew/review-gate` that the action runs is proprietary and is
   provided under the [VimCrew Review Gate EULA](EULA.md). Running the action means running that
-  image under the EULA.
+  image under the EULA. The image includes the license and privacy notice at
+  `/licenses/review-gate/EULA.md` and `/licenses/review-gate/PRIVACY.md`.
 - Open-source components inside the image (Java/Kotlin libraries, Eclipse Temurin JRE, GitHub CLI,
   base OS packages) keep their own licenses; their notices are in the image at
   `/licenses/THIRD-PARTY-NOTICES.txt`, e.g.

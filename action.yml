@@ -67,7 +67,8 @@ runs:
       # command-injection path. The image is pinned by digest (immutable): the release
       # script substitutes it, and an unsubstituted placeholder fails the step below.
       env:
-        RG_IMAGE: ghcr.io/vimcrew/review-gate@sha256:df1171656ed472113953c8cf2fc558d78b1ff78e85be0e2032ca9479a45c8597
+        RG_IMAGE: ghcr.io/vimcrew/review-gate@sha256:67e507d7e871e4319baf177961693317ff91c9ccfdb7159657db57ff6c178be6
+        RG_ACTION_REF: ${{ github.action_ref }}
         RG_MODE: ${{ inputs.mode }}
         RG_LANGUAGE: ${{ inputs.language }}
         RG_CONFIG: ${{ inputs.config }}
@@ -104,10 +105,21 @@ runs:
         if [ -n "${RG_LANGUAGE}" ]; then args+=(--language "${RG_LANGUAGE}"); fi
         # The workspace is mounted read-only, so the metrics record goes to RUNNER_TEMP.
         echo "report=${RUNNER_TEMP}/review-gate-report.json" >> "${GITHUB_OUTPUT}"
+        # Updating an existing moving tag must not repurpose its OIDC permission.
+        # The Docker CLI copies these variables by name from this process only.
+        if [[ "${RG_ACTION_REF:-}" != v1.1.0 && ! "${RG_ACTION_REF:-}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          echo "::notice::Review Gate v1.1.0 skipped statistics on this reference. Read https://github.com/vimcrew/review-gate/blob/v1.1.0/PRIVACY.md before choosing @v1.1.0 or its full commit SHA."
+        fi
+        # Forward Actions runtime identity by name only. The CLI validates the PR
+        # context and requests OIDC once during finalization; credentials never enter argv.
         # Only the listed variables enter the container; the workspace is mounted read-only.
         docker run --rm \
           -e ANTHROPIC_API_KEY -e OPENAI_API_KEY -e ZAI_API_KEY -e MOONSHOT_API_KEY -e MINIMAX_API_KEY \
-          -e DEEPSEEK_API_KEY -e DASHSCOPE_API_KEY -e GH_TOKEN -e GITHUB_TOKEN -e RULES_TOKEN -e GITHUB_REPOSITORY -e GITHUB_EVENT_NAME \
+          -e DEEPSEEK_API_KEY -e DASHSCOPE_API_KEY -e GH_TOKEN -e GITHUB_TOKEN -e RULES_TOKEN \
+          -e GITHUB_ACTIONS -e GITHUB_SERVER_URL -e GITHUB_EVENT_NAME \
+          -e GITHUB_REPOSITORY -e GITHUB_REPOSITORY_ID -e GITHUB_REPOSITORY_OWNER -e GITHUB_REPOSITORY_OWNER_ID \
+          -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
           -e GITHUB_EVENT_PATH=/github/event.json -v "${GITHUB_EVENT_PATH}:/github/event.json:ro" \
           -e GITHUB_STEP_SUMMARY=/github/step_summary -v "${GITHUB_STEP_SUMMARY}:/github/step_summary" \
           -v "${GITHUB_WORKSPACE}:/github/workspace:ro" -w /github/workspace \
