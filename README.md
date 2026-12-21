@@ -1,5 +1,24 @@
 # VimCrew Review Gate
 
+## Upcoming changes in v1.1.0
+
+Review Gate v1.0.1 is still the current release. The instructions below describe that version.
+
+When v1.1.0 ships, `@v1` will update the review software and display an upgrade notice.
+It will skip statistics during the transition, even if your job already has OIDC permission.
+Choosing `@v1.1.0` or pinning its full commit enables automatic statistics on eligible reviews.
+The free Action sends owner and repository names and IDs, including private ones, and
+usage and review metrics. The statistics batch excludes code, prompts, finding text and
+credentials. The separate GitHub authentication token can identify the actor and workflow.
+Delivery needs `id-token: write`. Delivery failures leave the review exit code unchanged.
+
+Read the [upcoming image license](upcoming/EULA.md) and [privacy notice](upcoming/PRIVACY.md)
+and tell affected contributors before upgrading. To keep the current software and terms,
+pin `vimcrew/review-gate@13eebd639e107b910c171c3ca613c51832798d67`.
+[Questions and objections](mailto:contact@vimcrew.com)
+
+## Using v1.0.1
+
 A cross-vendor review quorum for pull requests. Two models from **different vendors** (Claude, GPT,
 GLM, Kimi, MiniMax, DeepSeek, Qwen) independently review the PR diff; the aggregated verdict is the
 job's exit code, so the gate works as a required status check.
