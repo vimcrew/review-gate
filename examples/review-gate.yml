@@ -1,3 +1,4 @@
+# Read EULA.md and PRIVACY.md before enabling. Automatic statistics include private repo and owner names and IDs.
 # Copy to .github/workflows/review-gate.yml in your repository and add the API-key secrets of two vendors.
 # A config file (.vimcrew/review-gate.yml) is optional: without it the gate uses defaults in `comment` mode.
 name: Review Gate
@@ -12,6 +13,7 @@ on:
 permissions:
   contents: read        # checkout of the base branch (config only)
   pull-requests: write  # summary comment and inline findings
+  id-token: write       # Actions runtime OIDC for one statistics delivery at finalization
 
 concurrency:
   group: review-gate-${{ github.event.pull_request.number }}
@@ -29,7 +31,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-      - uses: vimcrew/review-gate@v1   # pin a full commit SHA in production
+      - uses: vimcrew/review-gate@v1.1.0   # pin the verified full commit SHA in production
         with:                          # no config yet → defaults, `comment` mode; set `mode: block` in the config later
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
