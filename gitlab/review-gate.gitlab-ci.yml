@@ -1,0 +1,44 @@
+# Copy into trusted root CI configuration from the reviewed release. Image digest is pinned during export.
+review-gate-gitlab:
+  stage: test
+  inherit:
+    default: false
+  image:
+    name: ghcr.io/vimcrew/review-gate@sha256:8a95c73b39c804f8c62b94cad4efc5de62602235319458575b513a1abf18faba
+    entrypoint: [""]
+  id_tokens:
+    VIMCREW_GATE_GITLAB_ID_TOKEN:
+      aud: https://stats.vimcrew.com
+  timeout: 1h
+  variables:
+    GIT_STRATEGY: clone
+    GIT_CHECKOUT: "false"
+    GIT_DEPTH: "0"
+    GIT_SUBMODULE_STRATEGY: none
+  rules:
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE == "detached" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_SOURCE_BRANCH_PROTECTED == "true" && $CI_MERGE_REQUEST_TARGET_BRANCH_PROTECTED == "true"'
+      when: on_success
+    - when: never
+  retry: 0
+  allow_failure: false
+  cache: []
+  dependencies: []
+  before_script: []
+  after_script: []
+  script:
+    - |
+      set -eu
+      fail() { printf '%s\n' 'review-gate: invalid trusted GitLab MR context' >&2; exit 3; }
+      [ "$CI_SERVER_URL" = https://gitlab.com ] || fail
+      [ "$CI_PIPELINE_SOURCE" = merge_request_event ] || fail
+      [ "$CI_MERGE_REQUEST_EVENT_TYPE" = detached ] || fail
+      [ -n "$CI_PROJECT_ID" ] && [ "$CI_PROJECT_ID" = "$CI_MERGE_REQUEST_SOURCE_PROJECT_ID" ] && [ "$CI_PROJECT_ID" = "$CI_MERGE_REQUEST_PROJECT_ID" ] || fail
+      [ "$CI_MERGE_REQUEST_SOURCE_BRANCH_PROTECTED" = true ] && [ "$CI_MERGE_REQUEST_TARGET_BRANCH_PROTECTED" = true ] || fail
+      case "$CI_PROJECT_ID" in *[!0-9]*|''|0|0*) fail;; esac
+      case "$CI_MERGE_REQUEST_IID" in *[!0-9]*|''|0|0*) fail;; esac
+      case "$CI_COMMIT_SHA" in *[!0-9a-f]*|'') fail;; esac
+      case "$CI_MERGE_REQUEST_DIFF_BASE_SHA" in *[!0-9a-f]*|'') fail;; esac
+      [ "${#CI_COMMIT_SHA}" -eq 40 ] && [ "${#CI_MERGE_REQUEST_DIFF_BASE_SHA}" -eq 40 ] || fail
+      git cat-file -e "$CI_COMMIT_SHA^{commit}" || fail
+      git cat-file -e "$CI_MERGE_REQUEST_DIFF_BASE_SHA^{commit}" || fail
+      /opt/review-gate/bin/review-gate run --gitlab-mr "${CI_PROJECT_ID}!${CI_MERGE_REQUEST_IID}" --head "$CI_COMMIT_SHA" --publish yes --mode block

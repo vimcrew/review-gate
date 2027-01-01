@@ -1,6 +1,6 @@
 # VimCrew Review Gate — End User License Agreement (container image)
 
-**Free edition, v1.1.0.** Effective when [v1.1.0 is published](https://github.com/vimcrew/review-gate/releases/tag/v1.1.0).
+**Free edition, v1.2.0.** Effective when [v1.2.0 is published](https://github.com/vimcrew/review-gate/releases/tag/v1.2.0).
 
 AB, the individual author of VimCrew ("we"), licenses the Software to you or the organization
 you are authorized to represent ("you"). Contact [contact@vimcrew.com](mailto:contact@vimcrew.com).
@@ -18,7 +18,7 @@ The Action wrapper, examples and rules in the public repository retain their
 [Apache 2.0 license](LICENSE). Section 6 covers third-party components.
 
 1.2. By choosing to pull or run this version after having the opportunity to review these terms,
-including through a workflow you configure, you accept them. You must have authority to accept
+including through a GitHub or GitLab.com CI job you configure, you accept them. You must have authority to accept
 for an organization. If you disagree, do not pull or run this version. Check moving references
 such as `@v1` before your next run. See [migration instructions](https://github.com/vimcrew/review-gate/blob/v1.1.0/README.md#migration-from-v101).
 
@@ -57,15 +57,15 @@ connect it to.
 4.1. You keep your rights to your project. You choose the model providers, supply their keys
 and pay their charges under your agreements with them. Review input, including the diff, PR
 title and description and relevant review rules, goes from your runner to those providers.
-Results may be published on GitHub. Protect your credentials and local reports.
+Results may be published on GitHub or GitLab.com. Protect your credentials and local reports.
 Check that you have permission to share the material with your providers and publish results.
 
-4.2. Before enabling the Action, check your organization's rules for sharing repository
+4.2. Before enabling Review Gate, check your organization's rules for sharing repository
 metadata, including any confidentiality obligations. Give affected contributors the
 [privacy notice](PRIVACY.md) before their first affected run. Accepting this license
 does not give consent for someone else's personal data or replace our own obligations.
 
-4.3. Choose `@v1.1.0` or pin the full release commit to enable this version's statistics.
+4.3. Choose an explicit supported release tag or pin the full release commit to enable GitHub Action statistics. The v1.2.0 GitLab.com CI job also attempts statistics delivery in its eligible protected same-project context.
 For the transition, the moving `@v1` reference updates the review software but skips statistics
 and displays upgrade instructions. On eligible pull requests, the versioned or pinned free
 Action automatically attempts to send one statistics
@@ -77,7 +77,7 @@ workflow. The privacy notice explains what we receive, why, for how long and how
 
 4.4. There is no input to disable this attempt. If local authentication prerequisites
 are missing, it skips the statistics POST. Delivery failure does not alter the review exit
-code. The Action does not queue or retry the batch. A timeout may occur after receipt.
+code. The job does not queue or retry the batch. A timeout may occur after receipt.
 
 ## 5. Ownership
 

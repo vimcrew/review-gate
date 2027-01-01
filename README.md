@@ -22,7 +22,7 @@ failure leaves the review exit code unchanged.
 Read the [privacy notice](PRIVACY.md) and [image license](EULA.md) and share the notice with
 contributors before the first run. Workflows using `@v1` get the updated review software
 with an upgrade notice. **This transition skips statistics on `@v1`, even with OIDC permission.**
-Choose `@v1.1.0` or pin the full release commit to use automatic statistics.
+Choose `@v1.1.0`, `@v1.2.0`, or pin the full release commit to use automatic statistics.
 To keep the earlier behavior and terms, pin
 `vimcrew/review-gate@13eebd639e107b910c171c3ca613c51832798d67` before the switch.
 [Migration and rollback](#migration-from-v101).
@@ -423,3 +423,7 @@ Grant `id-token: write` as in the [example workflow](examples/review-gate.yml). 
   base OS packages) keep their own licenses; their notices are in the image at
   `/licenses/THIRD-PARTY-NOTICES.txt`, e.g.
   `docker run --rm --entrypoint cat ghcr.io/vimcrew/review-gate@<digest> /licenses/THIRD-PARTY-NOTICES.txt`.
+
+## GitLab.com
+
+For a protected, same-project detached merge request, use the [GitLab setup](gitlab/README.md) and its digest-pinned job. The GitHub Action above does not run in GitLab.
